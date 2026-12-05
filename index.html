@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Daily Expense Manager</title>
+<title>Genstar Nettvox · Expenses</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   :root{
@@ -147,8 +147,8 @@
 <section id="login">
   <form class="login-card" id="loginForm" autocomplete="on">
     <div class="logo">₹</div>
-    <h1 id="loginOrg">Daily Expense Manager</h1>
-    <p class="sub">Sign in with your Employee ID and PIN</p>
+    <h1 id="loginOrg">Genstar Nettvox</h1>
+    <p class="sub">Daily Expense Manager — sign in with your Employee ID and PIN</p>
     <label class="f"><span>Employee ID</span><input type="text" id="lgId" autocomplete="username" required autocapitalize="characters"></label>
     <label class="f"><span>PIN</span><input type="password" id="lgPin" inputmode="numeric" autocomplete="current-password" required></label>
     <div class="err" id="lgErr"></div>
@@ -161,7 +161,7 @@
 <section id="app" class="hidden">
   <header class="top">
     <div class="top-inner">
-      <div class="org"><div class="logo">₹</div><span id="orgName">Expense Manager</span></div>
+      <div class="org"><div class="logo">₹</div><span id="orgName">Genstar Nettvox</span></div>
       <div class="spacer"></div>
       <div class="userchip"><span class="nm" id="meName"></span><span class="role" id="meRole"></span></div>
       <button class="btn sm" id="btnPin" title="Change PIN">Change PIN</button>
@@ -293,7 +293,7 @@
  *  CONFIGURATION — paste your Google Apps Script Web App URL here.
  *  Leave empty to run in DEMO mode (data stays in this browser only).
  * ===================================================================== */
-const API_URL = 'https://script.google.com/macros/s/AKfycbyEYzT5gTTr5PzSbGg16a70uAT1ehAe7H-AJYucFRJN-0zPNAWvnhin4ZWs0YoPJ-L9/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxJ98Ed0RPwzZhfQUJHN9c2NhiNy9z8w15OvF5zW7-E7ygroLjk63UJL9MzbBgk7NIM/exec';
 
 /* ===================================================================== */
 const DEMO = !API_URL;
@@ -783,7 +783,7 @@ function csv(filename, rows, cols){
  * ===================================================================== */
 const Demo = (() => {
   const KEY = 'exp_demo_db_v1';
-  const settings = { orgName:'Demo Organisation', currency:'₹',
+  const settings = { orgName:'Genstar Nettvox', currency:'₹',
     categories:['Travel / Conveyance','Food & Meals','Fuel','Lodging','Telephone / Internet','Office Supplies','Client Meeting','Miscellaneous'],
     paymentModes:['Cash','UPI','Company Card','Personal Card','Bank Transfer'], receiptRequiredAbove:500, maxBackdateDays:30 };
   const blobs = {};
