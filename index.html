@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Expense Manager</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f9; --surface:#ffffff; --surface-2:#f8fafc; --border:#e2e8f0; --border-strong:#cbd5e1;
+    --text:#1a202c; --text-2:#5a6476; --text-3:#8a94a6;
+    --brand:#1f3a5f; --brand-2:#2b5283; --accent:#257de0; --accent-soft:#e8f1fc;
+    --good:#0b7a2b; --good-bg:#e6f4ea; --warn:#8a5a00; --warn-bg:#fff4dc; --bad:#b42318; --bad-bg:#fdecec;
+    --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+    --series-1:#257de0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--accent)}
+  .hidden{display:none!important}
+  .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+
+  /* ---------- Login ---------- */
+  #login{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,var(--brand) 0%,var(--brand-2) 55%,#3d6aa3 100%)}
+  .login-card{width:100%;max-width:380px;background:var(--surface);border-radius:14px;padding:32px 28px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .login-card h1{margin:0 0 4px;font-size:22px}
+  .login-card p.sub{margin:0 0 24px;color:var(--text-2)}
+  .logo{width:44px;height:44px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;font-size:20px;margin-bottom:16px}
+
+  /* ---------- Forms ---------- */
+  label.f{display:block;margin-bottom:14px}
+  label.f>span{display:block;font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:5px}
+  input[type=text],input[type=password],input[type=number],input[type=date],input[type=month],input[type=email],input[type=search],select,textarea{
+    width:100%;padding:9px 11px;border:1px solid var(--border-strong);border-radius:8px;background:#fff;outline:none;min-height:38px}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  textarea{resize:vertical;min-height:70px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .hint{font-size:12px;color:var(--text-3);margin-top:4px}
+  .err{color:var(--bad);font-size:13px;min-height:18px;margin:4px 0 8px}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid var(--border-strong);background:#fff;cursor:pointer;font-weight:600;white-space:nowrap;min-height:36px}
+  .btn:hover{background:var(--surface-2)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.primary:hover{background:var(--brand-2)}
+  .btn.good{background:var(--good);border-color:var(--good);color:#fff}
+  .btn.bad{background:#fff;border-color:#f0b4ae;color:var(--bad)}
+  .btn.bad:hover{background:var(--bad-bg)}
+  .btn.sm{padding:4px 9px;min-height:28px;font-size:12.5px}
+  .btn.block{width:100%}
+  .btn.link{border:none;background:none;color:var(--accent);padding:0;min-height:0}
+
+  /* ---------- Shell ---------- */
+  header.top{background:var(--brand);color:#fff;position:sticky;top:0;z-index:20}
+  .top-inner{max-width:1280px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:16px;height:58px}
+  .top .org{font-weight:700;font-size:16px;display:flex;align-items:center;gap:10px}
+  .top .org .logo{width:32px;height:32px;margin:0;font-size:15px;background:rgba(255,255,255,.15)}
+  .top .spacer{flex:1}
+  .userchip{display:flex;align-items:center;gap:10px;font-size:13px}
+  .userchip .role{background:rgba(255,255,255,.18);padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:600}
+  .top .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+  .top .btn:hover{background:rgba(255,255,255,.1)}
+  nav.tabs{background:var(--surface);border-bottom:1px solid var(--border)}
+  .tabs-inner{max-width:1280px;margin:0 auto;padding:0 20px;display:flex;gap:4px;overflow-x:auto}
+  .tab{padding:13px 14px;border:none;background:none;cursor:pointer;font-weight:600;color:var(--text-2);border-bottom:2px solid transparent;white-space:nowrap}
+  .tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+  .tab .count{background:var(--warn-bg);color:var(--warn);border-radius:99px;padding:1px 7px;font-size:11.5px;margin-left:4px}
+  main{max-width:1280px;margin:0 auto;padding:20px}
+  .demo-banner{background:#fff8e6;border:1px solid #f3d48a;color:#6b4e00;border-radius:8px;padding:9px 14px;margin-bottom:16px;font-size:13px}
+
+  /* ---------- Cards / KPIs ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+  .kpi .l{font-size:12px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.03em}
+  .kpi .v{font-size:22px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:12px;color:var(--text-3);margin-top:2px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px}
+  .panel-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--border)}
+  .panel-h h2{font-size:15px;margin:0;flex:1;min-width:160px}
+  .panel-b{padding:16px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+  .toolbar label{display:flex;flex-direction:column;font-size:11.5px;font-weight:600;color:var(--text-2);gap:4px}
+  .toolbar input,.toolbar select{min-width:130px;min-height:34px;padding:6px 9px}
+  .toolbar .grow{flex:1}
+
+  /* ---------- Tables ---------- */
+  .tbl-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--text-2);background:var(--surface-2);padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0}
+  td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+  tr:hover td{background:#fafcff}
+  td.desc{max-width:280px;overflow-wrap:anywhere}
+  td.remark{max-width:220px;color:var(--text-2);font-size:12.5px;overflow-wrap:anywhere}
+  .empty{padding:40px 16px;text-align:center;color:var(--text-3)}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+  .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .b-Pending{background:var(--warn-bg);color:var(--warn)}
+  .b-Approved{background:var(--good-bg);color:var(--good)}
+  .b-Rejected{background:var(--bad-bg);color:var(--bad)}
+  .actions{display:flex;gap:6px;white-space:nowrap}
+  .muted{color:var(--text-3)}
+  .sumbar{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px;color:var(--text-2)}
+  .sumbar b{color:var(--text)}
+  tfoot td{font-weight:700;background:var(--surface-2)}
+
+  /* ---------- Charts ---------- */
+  .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .chart-box{position:relative;height:290px}
+  .chart-box.tall{height:340px}
+  @media (max-width:900px){.charts{grid-template-columns:1fr}}
+
+  /* ---------- Modal ---------- */
+  .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;z-index:50;padding:16px}
+  .modal{background:#fff;border-radius:12px;width:100%;max-width:520px;max-height:92vh;overflow:auto;box-shadow:0 25px 60px rgba(0,0,0,.3)}
+  .modal-h{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border)}
+  .modal-h h3{margin:0;font-size:16px;flex:1}
+  .modal-b{padding:18px 20px}
+  .modal-f{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--border);background:var(--surface-2);border-radius:0 0 12px 12px}
+  .x{border:none;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--text-3)}
+
+  /* ---------- Toast / spinner ---------- */
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center}
+  .t{background:#1a202c;color:#fff;padding:10px 16px;border-radius:8px;box-shadow:var(--shadow);font-size:13.5px;max-width:90vw}
+  .t.e{background:var(--bad)}
+  .t.s{background:var(--good)}
+  .spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+  .btn:not(.primary):not(.good) .spin{border-color:var(--border-strong);border-top-color:var(--brand)}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #loading{position:fixed;inset:0;background:rgba(244,246,249,.7);display:grid;place-items:center;z-index:60}
+  #loading .spin{width:34px;height:34px;border-width:3px;border-color:var(--border-strong);border-top-color:var(--brand)}
+
+  @media (max-width:640px){
+    .top-inner{padding:0 12px;gap:8px}
+    .userchip .nm{display:none}
+    main{padding:12px}
+    .row2{grid-template-columns:1fr}
+    .kpi .v{font-size:19px}
+    .toolbar input,.toolbar select{min-width:0;width:100%}
+    .toolbar label{flex:1 1 45%}
+  }
+</style>
+</head>
+<body>
+
+<!-- ======================= LOGIN ======================= -->
+<section id="login">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="logo">₹</div>
+    <h1 id="loginOrg">Daily Expense Manager</h1>
+    <p class="sub">Sign in with your Employee ID and PIN</p>
+    <label class="f"><span>Employee ID</span><input type="text" id="lgId" autocomplete="username" required autocapitalize="characters"></label>
+    <label class="f"><span>PIN</span><input type="password" id="lgPin" inputmode="numeric" autocomplete="current-password" required></label>
+    <div class="err" id="lgErr"></div>
+    <button class="btn primary block" id="lgBtn" type="submit">Sign in</button>
+    <p class="hint" id="demoHint" style="margin-top:16px"></p>
+  </form>
+</section>
+
+<!-- ======================= APP ======================= -->
+<section id="app" class="hidden">
+  <header class="top">
+    <div class="top-inner">
+      <div class="org"><div class="logo">₹</div><span id="orgName">Expense Manager</span></div>
+      <div class="spacer"></div>
+      <div class="userchip"><span class="nm" id="meName"></span><span class="role" id="meRole"></span></div>
+      <button class="btn sm" id="btnPin" title="Change PIN">Change PIN</button>
+      <button class="btn sm" id="btnLogout">Sign out</button>
+    </div>
+  </header>
+  <nav class="tabs"><div class="tabs-inner" id="tabs">
+    <button class="tab active" data-tab="my">My Expenses</button>
+    <button class="tab mgr" data-tab="review">Review &amp; Approve <span class="count hidden" id="pendCount"></span></button>
+    <button class="tab mgr" data-tab="analytics">Analytics</button>
+    <button class="tab adm" data-tab="users">Employees</button>
+  </div></nav>
+
+  <main>
+    <div class="demo-banner hidden" id="demoBanner">
+      <b>Demo mode</b> — data is stored only in this browser. Set <code>API_URL</code> in index.html to connect your Google Sheet.
+      <button class="btn link" id="demoReset">Reset demo data</button>
+    </div>
+
+    <!-- ---------- MY EXPENSES ---------- -->
+    <div id="view-my">
+      <div class="kpis" id="myKpis"></div>
+      <div class="panel">
+        <div class="panel-h">
+          <h2>My expense records</h2>
+          <button class="btn primary" id="btnAdd">+ Add expense</button>
+        </div>
+        <div class="toolbar">
+          <label>Month<input type="month" id="myMonth"></label>
+          <label>Status<select id="myStatus"><option value="">All</option><option>Pending</option><option>Approved</option><option>Rejected</option></select></label>
+          <label>Category<select id="myCat"><option value="">All</option></select></label>
+          <div class="grow"></div>
+          <button class="btn sm" id="myRefresh">↻ Refresh</button>
+          <button class="btn sm" id="myCsv">⤓ Export CSV</button>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Mode</th><th class="num">Amount</th><th>Receipt</th><th>Status</th><th>Remarks</th><th></th></tr></thead>
+          <tbody id="myBody"></tbody>
+          <tfoot id="myFoot"></tfoot>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ---------- REVIEW ---------- -->
+    <div id="view-review" class="hidden">
+      <div class="kpis" id="revKpis"></div>
+      <div class="panel">
+        <div class="panel-h">
+          <h2>Team expenses</h2>
+          <button class="btn sm" id="revRefresh">↻ Refresh</button>
+          <button class="btn sm" id="revCsv">⤓ Export CSV</button>
+        </div>
+        <div class="toolbar">
+          <label>From<input type="date" id="revFrom"></label>
+          <label>To<input type="date" id="revTo"></label>
+          <label>Status<select id="revStatus"><option value="Pending">Pending</option><option value="">All</option><option>Approved</option><option>Rejected</option></select></label>
+          <label>Employee<select id="revEmp"><option value="">All employees</option></select></label>
+          <label>Department<select id="revDept"><option value="">All</option></select></label>
+          <label>Category<select id="revCat"><option value="">All</option></select></label>
+          <label class="grow">Search<input type="search" id="revQ" placeholder="Description, ID…"></label>
+        </div>
+        <div class="sumbar">
+          <span><b id="revN">0</b> records · <b id="revTotal">0</b></span>
+          <span id="revSel" class="muted"></span>
+          <span style="flex:1"></span>
+          <button class="btn sm good" id="bulkApprove" disabled>✓ Approve selected</button>
+          <button class="btn sm bad" id="bulkReject" disabled>✕ Reject selected</button>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th><input type="checkbox" id="revAll" aria-label="Select all pending"></th><th>Date</th><th>Employee</th><th>Category</th><th>Description</th><th>Mode</th><th class="num">Amount</th><th>Receipt</th><th>Status</th><th>Review</th><th></th></tr></thead>
+          <tbody id="revBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ---------- ANALYTICS ---------- -->
+    <div id="view-analytics" class="hidden">
+      <div class="panel">
+        <div class="toolbar" style="border-bottom:none;border-radius:var(--radius)">
+          <label>From<input type="date" id="anFrom"></label>
+          <label>To<input type="date" id="anTo"></label>
+          <label>Department<select id="anDept"><option value="">All</option></select></label>
+          <label>Include<select id="anInc"><option value="noRej">Pending + Approved</option><option value="Approved">Approved only</option><option value="all">All (incl. rejected)</option></select></label>
+          <div class="grow"></div>
+          <button class="btn sm" data-range="month">This month</button>
+          <button class="btn sm" data-range="last">Last month</button>
+          <button class="btn sm" data-range="30">Last 30 days</button>
+        </div>
+      </div>
+      <div class="kpis" id="anKpis"></div>
+      <div class="charts">
+        <div class="panel"><div class="panel-h"><h2>Daily spend</h2></div><div class="panel-b"><div class="chart-box"><canvas id="chDaily"></canvas></div></div></div>
+        <div class="panel"><div class="panel-h"><h2>Spend by category</h2></div><div class="panel-b"><div class="chart-box"><canvas id="chCat"></canvas></div></div></div>
+        <div class="panel"><div class="panel-h"><h2>Top 10 employees by spend</h2></div><div class="panel-b"><div class="chart-box tall"><canvas id="chEmp"></canvas></div></div></div>
+        <div class="panel"><div class="panel-h"><h2>Spend by department</h2></div><div class="panel-b"><div class="chart-box tall"><canvas id="chDept"></canvas></div></div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h2>Employee summary</h2><button class="btn sm" id="anCsv">⤓ Export CSV</button></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Employee</th><th>Department</th><th class="num">Claims</th><th class="num">Total</th><th class="num">Approved</th><th class="num">Pending</th><th class="num">Rejected</th></tr></thead>
+          <tbody id="anBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ---------- USERS ---------- -->
+    <div id="view-users" class="hidden">
+      <div class="panel">
+        <div class="panel-h">
+          <h2>Employees &amp; access</h2>
+          <input type="search" id="usrQ" placeholder="Search…" style="max-width:220px">
+          <button class="btn primary" id="btnAddUser">+ Add employee</button>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Emp ID</th><th>Name</th><th>Department</th><th>Role</th><th>Reports to</th><th>Email</th><th>Status</th><th></th></tr></thead>
+          <tbody id="usrBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<div id="modalRoot"></div>
+<div id="toast"></div>
+<div id="loading" class="hidden"><div class="spin"></div></div>
+
+<script>
+/* =====================================================================
+ *  CONFIGURATION — paste your Google Apps Script Web App URL here.
+ *  Leave empty to run in DEMO mode (data stays in this browser only).
+ * ===================================================================== */
+const API_URL = '';
+
+/* ===================================================================== */
+const DEMO = !API_URL;
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const S = { token:null, user:null, settings:null, my:[], team:[], employees:[], users:[], tab:'my', charts:{} };
+
+/* ---------- utils ---------- */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const monthStr = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+const firstOfMonth = (d=new Date()) => ymd(new Date(d.getFullYear(), d.getMonth(), 1));
+const addDays = (s, n) => { const d = new Date(s+'T00:00:00'); d.setDate(d.getDate()+n); return ymd(d); };
+const cur = () => (S.settings && S.settings.currency) || '₹';
+const money = n => cur() + Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2});
+const moneyShort = n => { n = Number(n||0); const c = cur();
+  if (n >= 1e7) return c + (n/1e7).toFixed(2).replace(/\.?0+$/,'') + ' Cr';
+  if (n >= 1e5) return c + (n/1e5).toFixed(2).replace(/\.?0+$/,'') + ' L';
+  if (n >= 1e3) return c + (n/1e3).toFixed(1).replace(/\.0$/,'') + 'K';
+  return c + n.toFixed(0); };
+const fmtDate = s => { if(!s) return ''; const [y,m,d] = String(s).slice(0,10).split('-'); const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `${+d} ${M[+m-1]} ${y}`; };
+const sum = (arr, f=x=>x.Amount) => arr.reduce((a,x)=>a+(Number(f(x))||0),0);
+const badge = s => `<span class="badge b-${esc(s)}">${esc(s)}</span>`;
+const safeUrl = u => /^(https:\/\/|blob:)/i.test(String(u||'')) ? String(u) : '';
+const receiptLink = u => safeUrl(u) ? `<a href="${esc(safeUrl(u))}" target="_blank" rel="noopener">View</a>` : '<span class="muted">—</span>';
+
+function toast(msg, kind=''){
+  const el = document.createElement('div'); el.className = 't ' + kind; el.textContent = msg;
+  $('#toast').appendChild(el); setTimeout(()=>el.remove(), kind==='e'?5000:3000);
+}
+function loading(on){ $('#loading').classList.toggle('hidden', !on); }
+async function busy(btn, fn){
+  const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = html; }
+}
+
+/* ---------- API ---------- */
+async function api(action, payload={}){
+  const body = Object.assign({ action, token: S.token }, payload);
+  let res;
+  if (DEMO) { await new Promise(r=>setTimeout(r,150)); res = Demo.handle(JSON.parse(JSON.stringify(body)), payload); }
+  else {
+    const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('Server error ('+r.status+')');
+    res = await r.json();
+  }
+  if (!res.ok){
+    if (res.error === 'SESSION_EXPIRED' && action !== 'login'){ signOut(true); throw new Error('Your session expired. Please sign in again.'); }
+    throw new Error(res.error || 'Request failed');
+  }
+  return res;
+}
+
+/* ---------- Auth ---------- */
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#lgErr').textContent = '';
+  await busy($('#lgBtn'), async () => {
+    try {
+      const r = await api('login', { empId: $('#lgId').value.trim(), pin: $('#lgPin').value.trim() });
+      S.token = r.token; localStorage.setItem('exp_token', r.token);
+      $('#lgPin').value = '';
+      await enterApp(r.user, r.settings);
+    } catch(err){ $('#lgErr').textContent = err.message; }
+  });
+});
+
+async function enterApp(user, settings){
+  S.user = user; S.settings = settings;
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#orgName').textContent = settings.orgName; document.title = settings.orgName + ' · Expenses';
+  $('#meName').textContent = `${user.Name} (${user.EmpID})`; $('#meRole').textContent = user.Role;
+  const isMgr = ['Manager','Admin'].includes(user.Role), isAdm = user.Role === 'Admin';
+  $$('.tab.mgr').forEach(t=>t.classList.toggle('hidden', !isMgr));
+  $$('.tab.adm').forEach(t=>t.classList.toggle('hidden', !isAdm));
+  $('#demoBanner').classList.toggle('hidden', !DEMO);
+  fillSelect('#myCat', settings.categories, 'All'); fillSelect('#revCat', settings.categories, 'All');
+  $('#myMonth').value = monthStr(new Date());
+  $('#revFrom').value = ''; $('#revTo').value = '';
+  setRange('month');
+  switchTab('my');
+  loading(true);
+  try {
+    await loadMy();
+    if (isMgr) await loadTeam();
+  } catch(err){ toast(err.message,'e'); } finally { loading(false); }
+}
+
+function signOut(silent){
+  if (!silent && S.token) api('logout').catch(()=>{});
+  S.token = null; localStorage.removeItem('exp_token');
+  Object.values(S.charts).forEach(c=>c.destroy()); S.charts = {};
+  $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); closeModal();
+}
+$('#btnLogout').onclick = () => signOut(false);
+
+function fillSelect(sel, items, allLabel, valueKey, labelFn){
+  const el = $(sel), prev = el.value;
+  el.innerHTML = (allLabel!=null ? `<option value="">${esc(allLabel)}</option>` : '') +
+    items.map(i => { const v = valueKey ? i[valueKey] : i; return `<option value="${esc(v)}">${esc(labelFn ? labelFn(i) : v)}</option>`; }).join('');
+  if ([...el.options].some(o=>o.value===prev)) el.value = prev;
+}
+
+/* ---------- Tabs ---------- */
+$('#tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) switchTab(t.dataset.tab); });
+function switchTab(tab){
+  S.tab = tab;
+  $$('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
+  ['my','review','analytics','users'].forEach(v=>$('#view-'+v).classList.toggle('hidden', v!==tab));
+  if (tab==='analytics') renderAnalytics();
+  if (tab==='users') loadUsers().catch(err=>toast(err.message,'e'));
+}
+
+/* =====================================================================
+ *  MY EXPENSES
+ * ===================================================================== */
+async function loadMy(){ const r = await api('myExpenses'); S.my = r.expenses; renderMy(); }
+
+function renderMy(){
+  const t = today(), m = $('#myMonth').value || monthStr(new Date());
+  const month = S.my.filter(x=>x.Date.startsWith(m));
+  const live = x => x.Status !== 'Rejected';
+  const pend = S.my.filter(x=>x.Status==='Pending');
+  const kp = [
+    ['Today', money(sum(S.my.filter(x=>x.Date===t && live(x)))), S.my.filter(x=>x.Date===t).length + ' entries'],
+    ['This month', money(sum(month.filter(live))), month.length + ' entries · excl. rejected'],
+    ['Pending approval', money(sum(pend)), pend.length + ' awaiting review'],
+    ['Approved (month)', money(sum(month.filter(x=>x.Status==='Approved'))), month.filter(x=>x.Status==='Approved').length + ' approved'],
+    ['Rejected (month)', month.filter(x=>x.Status==='Rejected').length, money(sum(month.filter(x=>x.Status==='Rejected')))],
+  ];
+  $('#myKpis').innerHTML = kp.map(([l,v,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+
+  const st = $('#myStatus').value, cat = $('#myCat').value;
+  const rows = month.filter(x => (!st || x.Status===st) && (!cat || x.Category===cat));
+  S.myRows = rows;
+  $('#myBody').innerHTML = rows.length ? rows.map(x => `<tr>
+      <td style="white-space:nowrap">${fmtDate(x.Date)}</td>
+      <td>${esc(x.Category)}</td>
+      <td class="desc">${esc(x.Description)}</td>
+      <td>${esc(x.PaymentMode)}</td>
+      <td class="num">${money(x.Amount)}</td>
+      <td>${receiptLink(x.ReceiptURL)}</td>
+      <td>${badge(x.Status)}</td>
+      <td class="remark">${x.Remarks ? esc(x.Remarks) : ''}${x.ReviewedBy ? `<div class="muted">— ${esc(x.ReviewedBy)}</div>` : ''}</td>
+      <td><div class="actions">${x.Status!=='Approved' ? `<button class="btn sm" data-edit="${esc(x.ExpenseID)}">${x.Status==='Rejected'?'Edit & resubmit':'Edit'}</button><button class="btn sm bad" data-del="${esc(x.ExpenseID)}">Delete</button>` : ''}</div></td>
+    </tr>`).join('') : `<tr><td colspan="9" class="empty">No expenses for this period. Click <b>+ Add expense</b> to record one.</td></tr>`;
+  $('#myFoot').innerHTML = rows.length ? `<tr><td colspan="4">Total (${rows.length})</td><td class="num">${money(sum(rows))}</td><td colspan="4"></td></tr>` : '';
+}
+['#myMonth','#myStatus','#myCat'].forEach(s=>$(s).addEventListener('change', renderMy));
+$('#myRefresh').onclick = e => busy(e.currentTarget, ()=>loadMy().catch(err=>toast(err.message,'e')));
+$('#myCsv').onclick = () => csv(`my-expenses-${$('#myMonth').value}.csv`, S.myRows || [],
+  ['ExpenseID','Date','Category','Description','PaymentMode','Amount','Status','ReviewedBy','ReviewedAt','Remarks','ReceiptURL']);
+$('#btnAdd').onclick = () => expenseForm();
+$('#myBody').addEventListener('click', async e => {
+  const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
+  if (ed) expenseForm(S.my.find(x=>x.ExpenseID===ed.dataset.edit));
+  if (dl){
+    const x = S.my.find(y=>y.ExpenseID===dl.dataset.del);
+    if (!confirm(`Delete this expense?\n\n${fmtDate(x.Date)} · ${x.Category} · ${money(x.Amount)}`)) return;
+    await busy(dl, async()=>{ try { await api('deleteExpense',{id:x.ExpenseID}); toast('Expense deleted','s'); await loadMy(); } catch(err){ toast(err.message,'e'); } });
+  }
+});
+
+function expenseForm(x){
+  const s = S.settings, isEdit = !!x;
+  const minDate = s.maxBackdateDays > 0 ? addDays(today(), -s.maxBackdateDays) : '';
+  const opt = (arr, v) => arr.map(a=>`<option ${a===v?'selected':''}>${esc(a)}</option>`).join('');
+  openModal(isEdit ? 'Edit expense' : 'Add daily expense', `
+    <form id="expForm">
+      <div class="row2">
+        <label class="f"><span>Date *</span><input type="date" name="Date" required max="${today()}" ${minDate?`min="${minDate}"`:''} value="${esc(x ? x.Date : today())}"></label>
+        <label class="f"><span>Amount (${esc(s.currency)}) *</span><input type="number" name="Amount" required min="0.01" step="0.01" inputmode="decimal" value="${x?esc(x.Amount):''}" placeholder="0.00"></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>Category *</span><select name="Category" required><option value="">Select…</option>${opt(s.categories, x&&x.Category)}</select></label>
+        <label class="f"><span>Payment mode *</span><select name="PaymentMode" required><option value="">Select…</option>${opt(s.paymentModes, x&&x.PaymentMode)}</select></label>
+      </div>
+      <label class="f"><span>Description / purpose *</span><textarea name="Description" required maxlength="500" placeholder="e.g. Auto fare from office to client site (ABC Ltd)">${x?esc(x.Description):''}</textarea></label>
+      <label class="f"><span>Receipt / bill (photo or PDF)</span>
+        <input type="file" name="receipt" accept="image/*,application/pdf">
+        <div class="hint">${s.receiptRequiredAbove>0 ? `Required for amounts above ${money(s.receiptRequiredAbove)}. ` : ''}Max 5 MB. Photos are compressed automatically.</div>
+        ${x && safeUrl(x.ReceiptURL) ? `<div class="hint">Current: <a href="${esc(safeUrl(x.ReceiptURL))}" target="_blank" rel="noopener">view receipt</a> · <label><input type="checkbox" name="removeReceipt"> remove</label></div>` : ''}
+      </label>
+      ${x && x.Status==='Rejected' ? `<div class="demo-banner" style="margin:0">Rejected: ${esc(x.Remarks||'')}. Saving will resubmit it for approval.</div>` : ''}
+      <div class="err" id="expErr"></div>
+    </form>`,
+    `<button class="btn" data-close>Cancel</button><button class="btn primary" id="expSave">${isEdit?'Save & resubmit':'Submit expense'}</button>`);
+
+  $('#expSave').onclick = async () => {
+    const f = $('#expForm'); $('#expErr').textContent = '';
+    if (!f.reportValidity()) return;
+    const fd = new FormData(f);
+    const expense = { ExpenseID: x ? x.ExpenseID : '', Date: fd.get('Date'), Amount: Number(fd.get('Amount')),
+      Category: fd.get('Category'), PaymentMode: fd.get('PaymentMode'), Description: fd.get('Description').trim(),
+      removeReceipt: !!fd.get('removeReceipt') };
+    const file = f.receipt.files[0];
+    const hasReceipt = file || (x && safeUrl(x.ReceiptURL) && !expense.removeReceipt);
+    if (s.receiptRequiredAbove > 0 && expense.Amount > s.receiptRequiredAbove && !hasReceipt){
+      $('#expErr').textContent = `Please attach a receipt — required above ${money(s.receiptRequiredAbove)}.`; return;
+    }
+    const dup = S.my.find(y => y.ExpenseID !== expense.ExpenseID && y.Date===expense.Date && y.Category===expense.Category && Number(y.Amount)===expense.Amount && y.Status!=='Rejected');
+    if (dup && !confirm('An expense with the same date, category and amount already exists. Submit anyway?')) return;
+    await busy($('#expSave'), async () => {
+      try {
+        const receipt = file ? await readReceipt(file) : null;
+        await api('saveExpense', { expense, receipt });
+        closeModal(); toast(isEdit ? 'Expense updated & resubmitted' : 'Expense submitted for approval', 's');
+        await loadMy();
+      } catch(err){ $('#expErr').textContent = err.message; }
+    });
+  };
+}
+
+/** Compress images (max 1600px JPEG) and base64-encode for upload. */
+async function readReceipt(file){
+  const toB64 = blob => new Promise((res,rej)=>{ const r = new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); });
+  let blob = file, type = file.type, name = file.name;
+  if (/^image\//.test(type) && !/gif|svg/.test(type)){
+    try {
+      const img = await createImageBitmap(file);
+      const k = Math.min(1, 1600/Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      blob = await new Promise(r=>c.toBlob(r,'image/jpeg',0.82)); type='image/jpeg'; name = name.replace(/\.\w+$/,'') + '.jpg';
+    } catch(e){ /* fall back to original */ }
+  }
+  if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(type)) throw new Error('Receipt must be an image (JPG/PNG/WEBP) or PDF.');
+  if (blob.size > 5*1024*1024) throw new Error('Receipt is larger than 5 MB.');
+  return { name, mimeType:type, data: await toB64(blob), _blob: DEMO ? blob : undefined };
+}
+
+/* =====================================================================
+ *  REVIEW (Manager / Admin)
+ * ===================================================================== */
+async function loadTeam(){
+  const r = await api('teamExpenses');
+  S.team = r.expenses; S.employees = r.employees;
+  fillSelect('#revEmp', S.employees.slice().sort((a,b)=>a.Name.localeCompare(b.Name)), 'All employees', 'EmpID', e=>`${e.Name} (${e.EmpID})`);
+  const depts = [...new Set(S.employees.map(e=>e.Department).filter(Boolean))].sort();
+  fillSelect('#revDept', depts, 'All'); fillSelect('#anDept', depts, 'All');
+  renderReview(); if (S.tab==='analytics') renderAnalytics();
+}
+
+function reviewRows(){
+  const f=$('#revFrom').value, t=$('#revTo').value, st=$('#revStatus').value, emp=$('#revEmp').value, dp=$('#revDept').value, cat=$('#revCat').value, q=$('#revQ').value.trim().toLowerCase();
+  return S.team.filter(x => (!f||x.Date>=f) && (!t||x.Date<=t) && (!st||x.Status===st) && (!emp||x.EmpID===emp) && (!dp||x.Department===dp) && (!cat||x.Category===cat)
+    && (!q || [x.Description,x.ExpenseID,x.EmpName,x.EmpID].join(' ').toLowerCase().includes(q)));
+}
+
+function renderReview(){
+  const pend = S.team.filter(x=>x.Status==='Pending');
+  const m = monthStr(new Date()), month = S.team.filter(x=>x.Date.startsWith(m));
+  $('#pendCount').textContent = pend.length; $('#pendCount').classList.toggle('hidden', !pend.length);
+  const kp = [
+    ['Awaiting approval', money(sum(pend)), pend.length + ' claims'],
+    ['Oldest pending', pend.length ? fmtDate(pend.reduce((a,x)=>x.Date<a?x.Date:a, pend[0].Date)) : '—', pend.length ? 'expense date' : 'all caught up'],
+    ['Approved this month', money(sum(month.filter(x=>x.Status==='Approved'))), month.filter(x=>x.Status==='Approved').length + ' claims'],
+    ['Rejected this month', money(sum(month.filter(x=>x.Status==='Rejected'))), month.filter(x=>x.Status==='Rejected').length + ' claims'],
+    ['Team members', S.employees.filter(e=>e.Active).length, 'in your scope'],
+  ];
+  $('#revKpis').innerHTML = kp.map(([l,v,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+
+  const rows = reviewRows(); S.revRows = rows;
+  $('#revN').textContent = rows.length; $('#revTotal').textContent = money(sum(rows));
+  $('#revBody').innerHTML = rows.length ? rows.map(x => `<tr>
+      <td>${x.Status==='Pending' ? `<input type="checkbox" class="rchk" value="${esc(x.ExpenseID)}" aria-label="Select">` : ''}</td>
+      <td style="white-space:nowrap">${fmtDate(x.Date)}</td>
+      <td><b>${esc(x.EmpName)}</b><div class="muted">${esc(x.EmpID)}${x.Department?' · '+esc(x.Department):''}</div></td>
+      <td>${esc(x.Category)}</td>
+      <td class="desc">${esc(x.Description)}<div class="muted" style="font-size:11.5px">${esc(x.ExpenseID)} · submitted ${esc(String(x.SubmittedAt).slice(0,16))}</div></td>
+      <td>${esc(x.PaymentMode)}</td>
+      <td class="num"><b>${money(x.Amount)}</b></td>
+      <td>${receiptLink(x.ReceiptURL)}</td>
+      <td>${badge(x.Status)}</td>
+      <td class="remark">${x.ReviewedBy ? esc(x.ReviewedBy) + '<div class="muted">' + esc(String(x.ReviewedAt).slice(0,16)) + '</div>' : ''}${x.Remarks ? '<div>'+esc(x.Remarks)+'</div>' : ''}</td>
+      <td>${x.Status==='Pending' ? `<div class="actions"><button class="btn sm good" data-ap="${esc(x.ExpenseID)}">Approve</button><button class="btn sm bad" data-rj="${esc(x.ExpenseID)}">Reject</button></div>` : ''}</td>
+    </tr>`).join('') : `<tr><td colspan="11" class="empty">${$('#revStatus').value==='Pending' ? '🎉 No pending expenses — you are all caught up.' : 'No records match these filters.'}</td></tr>`;
+  $('#revAll').checked = false; updateSel();
+}
+function selectedIds(){ return $$('.rchk:checked').map(c=>c.value); }
+function updateSel(){
+  const ids = selectedIds(), amt = sum(S.team.filter(x=>ids.includes(x.ExpenseID)));
+  $('#revSel').textContent = ids.length ? `${ids.length} selected · ${money(amt)}` : '';
+  $('#bulkApprove').disabled = $('#bulkReject').disabled = !ids.length;
+}
+['#revFrom','#revTo','#revStatus','#revEmp','#revDept','#revCat'].forEach(s=>$(s).addEventListener('change', renderReview));
+$('#revQ').addEventListener('input', renderReview);
+$('#revAll').addEventListener('change', e => { $$('.rchk').forEach(c=>c.checked=e.target.checked); updateSel(); });
+$('#revBody').addEventListener('change', e => { if (e.target.classList.contains('rchk')) updateSel(); });
+$('#revBody').addEventListener('click', e => {
+  const a = e.target.closest('[data-ap]'), r = e.target.closest('[data-rj]');
+  if (a) reviewDialog([a.dataset.ap], 'Approved'); if (r) reviewDialog([r.dataset.rj], 'Rejected');
+});
+$('#bulkApprove').onclick = () => reviewDialog(selectedIds(), 'Approved');
+$('#bulkReject').onclick = () => reviewDialog(selectedIds(), 'Rejected');
+$('#revRefresh').onclick = e => busy(e.currentTarget, ()=>loadTeam().catch(err=>toast(err.message,'e')));
+$('#revCsv').onclick = () => csv(`team-expenses-${today()}.csv`, S.revRows || [],
+  ['ExpenseID','Date','EmpID','EmpName','Department','Category','Description','PaymentMode','Amount','Status','SubmittedAt','ReviewedBy','ReviewedAt','Remarks','ReceiptURL']);
+
+function reviewDialog(ids, status){
+  const items = S.team.filter(x=>ids.includes(x.ExpenseID)); if (!items.length) return;
+  const rej = status==='Rejected';
+  openModal(`${rej?'Reject':'Approve'} ${items.length} expense${items.length>1?'s':''}`, `
+    <div style="max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:14px">
+      <table>${items.map(x=>`<tr><td>${fmtDate(x.Date)}</td><td>${esc(x.EmpName)}</td><td>${esc(x.Category)}</td><td class="num">${money(x.Amount)}</td></tr>`).join('')}
+      <tfoot><tr><td colspan="3">Total</td><td class="num">${money(sum(items))}</td></tr></tfoot></table>
+    </div>
+    <label class="f"><span>Remark ${rej?'(required — tell the employee why)':'(optional)'}</span><textarea id="rvRemark" maxlength="500" placeholder="${rej?'e.g. Receipt not legible, please re-upload':'e.g. OK'}"></textarea></label>
+    <div class="err" id="rvErr"></div>`,
+    `<button class="btn" data-close>Cancel</button><button class="btn ${rej?'bad':'good'}" id="rvGo">${rej?'Reject':'Approve'}</button>`);
+  $('#rvGo').onclick = () => busy($('#rvGo'), async () => {
+    const remark = $('#rvRemark').value.trim();
+    if (rej && !remark){ $('#rvErr').textContent = 'Please enter a reason for rejection.'; return; }
+    try {
+      const r = await api('review', { ids, status, remark });
+      closeModal(); toast(`${r.updated} expense${r.updated!==1?'s':''} ${status.toLowerCase()}${r.skipped?` · ${r.skipped} skipped (already reviewed)`:''}`, 's');
+      await loadTeam();
+    } catch(err){ $('#rvErr').textContent = err.message; }
+  });
+}
+
+/* =====================================================================
+ *  ANALYTICS
+ * ===================================================================== */
+function setRange(r){
+  const now = new Date();
+  if (r==='month'){ $('#anFrom').value = firstOfMonth(now); $('#anTo').value = today(); }
+  if (r==='last'){ const d = new Date(now.getFullYear(), now.getMonth()-1, 1); $('#anFrom').value = ymd(d); $('#anTo').value = ymd(new Date(now.getFullYear(), now.getMonth(), 0)); }
+  if (r==='30'){ $('#anFrom').value = addDays(today(), -29); $('#anTo').value = today(); }
+}
+$$('[data-range]').forEach(b=>b.onclick=()=>{ setRange(b.dataset.range); renderAnalytics(); });
+['#anFrom','#anTo','#anDept','#anInc'].forEach(s=>$(s).addEventListener('change', renderAnalytics));
+
+function renderAnalytics(){
+  if (typeof Chart === 'undefined') { toast('Charts library failed to load (check internet).','e'); return; }
+  const f=$('#anFrom').value, t=$('#anTo').value, dp=$('#anDept').value, inc=$('#anInc').value;
+  const scoped = S.team.filter(x => (!f||x.Date>=f) && (!t||x.Date<=t) && (!dp||x.Department===dp));
+  const rows = scoped.filter(x => inc==='all' ? true : inc==='Approved' ? x.Status==='Approved' : x.Status!=='Rejected');
+  const by = (arr, key) => { const m = new Map(); arr.forEach(x=>{ const k = typeof key==='function'?key(x):x[key]; m.set(k,(m.get(k)||0)+Number(x.Amount)); }); return m; };
+  const people = new Set(rows.map(x=>x.EmpID));
+  const days = f && t ? Math.round((new Date(t)-new Date(f))/864e5)+1 : 0;
+  const kp = [
+    ['Total spend', money(sum(rows)), rows.length + ' claims'],
+    ['Approved', money(sum(scoped.filter(x=>x.Status==='Approved'))), scoped.filter(x=>x.Status==='Approved').length + ' claims'],
+    ['Pending', money(sum(scoped.filter(x=>x.Status==='Pending'))), scoped.filter(x=>x.Status==='Pending').length + ' claims'],
+    ['Rejected', money(sum(scoped.filter(x=>x.Status==='Rejected'))), scoped.filter(x=>x.Status==='Rejected').length + ' claims'],
+    ['Avg per employee', money(people.size ? sum(rows)/people.size : 0), people.size + ' employees claimed'],
+    ['Avg per day', money(days ? sum(rows)/days : 0), days + ' days in range'],
+  ];
+  $('#anKpis').innerHTML = kp.map(([l,v,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+
+  // daily series — every day in range, zero-filled
+  const dmap = by(rows,'Date'); const labels=[], vals=[];
+  if (f && t && days <= 366){ for (let d=f; d<=t; d=addDays(d,1)){ labels.push(d); vals.push(dmap.get(d)||0); } }
+  else { [...dmap.keys()].sort().forEach(d=>{ labels.push(d); vals.push(dmap.get(d)); }); }
+  barChart('chDaily', labels.map(d=>fmtDate(d).replace(/ \d{4}$/,'')), vals, false, labels.map(fmtDate));
+
+  const top = (m, n) => [...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n);
+  const cats = top(by(rows,'Category'), 12); barChart('chCat', cats.map(c=>c[0]), cats.map(c=>c[1]), true);
+  const names = {}; rows.forEach(x=>names[x.EmpID]=x.EmpName);
+  const emps = top(by(rows,'EmpID'), 10); barChart('chEmp', emps.map(e=>names[e[0]]||e[0]), emps.map(e=>e[1]), true);
+  const dpts = top(by(rows, x=>x.Department||'—'), 12); barChart('chDept', dpts.map(d=>d[0]), dpts.map(d=>d[1]), true);
+
+  // employee summary table
+  const agg = {};
+  scoped.forEach(x => { const a = agg[x.EmpID] ||= { name:x.EmpName, dept:x.Department, n:0, total:0, Approved:0, Pending:0, Rejected:0 };
+    a.n++; a[x.Status] = (a[x.Status]||0) + Number(x.Amount); if (x.Status!=='Rejected') a.total += Number(x.Amount); });
+  const list = Object.entries(agg).sort((a,b)=>b[1].total-a[1].total); S.anRows = list;
+  $('#anBody').innerHTML = list.length ? list.map(([id,a])=>`<tr><td><b>${esc(a.name)}</b> <span class="muted">${esc(id)}</span></td><td>${esc(a.dept||'')}</td>
+    <td class="num">${a.n}</td><td class="num"><b>${money(a.total)}</b></td><td class="num">${money(a.Approved)}</td><td class="num">${money(a.Pending)}</td><td class="num">${money(a.Rejected)}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="empty">No data for this period.</td></tr>`;
+}
+$('#anCsv').onclick = () => csv(`employee-summary-${$('#anFrom').value}_to_${$('#anTo').value}.csv`,
+  (S.anRows||[]).map(([id,a])=>({EmpID:id, Name:a.name, Department:a.dept, Claims:a.n, TotalExclRejected:a.total, Approved:a.Approved, Pending:a.Pending, Rejected:a.Rejected})),
+  ['EmpID','Name','Department','Claims','TotalExclRejected','Approved','Pending','Rejected']);
+
+function barChart(id, labels, data, horizontal, tipLabels){
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--series-1').trim();
+  if (S.charts[id]) S.charts[id].destroy();
+  const valAxis = { beginAtZero:true, grid:{ color:'#eef1f5' }, border:{ display:false }, ticks:{ color:'#5a6476', callback:v=>moneyShort(v), maxTicksLimit:6 } };
+  const catAxis = { grid:{ display:false }, border:{ color:'#cbd5e1' }, ticks:{ color:'#5a6476', autoSkip:true, maxRotation:0, callback(v){ const l = this.getLabelForValue(v); return l.length>22 ? l.slice(0,21)+'…' : l; } } };
+  S.charts[id] = new Chart(document.getElementById(id), {
+    type:'bar',
+    data:{ labels, datasets:[{ data, backgroundColor:color, hoverBackgroundColor:'#1b64be', borderRadius:4, borderSkipped:'start', maxBarThickness: horizontal ? 22 : 28, categoryPercentage:.8, barPercentage:.9 }] },
+    options:{ indexAxis: horizontal ? 'y' : 'x', responsive:true, maintainAspectRatio:false, animation:{ duration:250 },
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ legend:{ display:false }, tooltip:{ backgroundColor:'#1a202c', padding:10, displayColors:false,
+        callbacks:{ title:items=> tipLabels ? tipLabels[items[0].dataIndex] : items[0].label, label:c=>money(c.parsed[horizontal?'x':'y']) } } },
+      scales: horizontal ? { x:valAxis, y:catAxis } : { x:catAxis, y:valAxis } }
+  });
+  if (!data.length) { const c = S.charts[id]; c.options.plugins.title = { display:true, text:'No data for this period', color:'#8a94a6', position:'top' }; c.update(); }
+}
+
+/* =====================================================================
+ *  USERS (Admin)
+ * ===================================================================== */
+async function loadUsers(){ const r = await api('listUsers'); S.users = r.users; renderUsers(); }
+function renderUsers(){
+  const q = $('#usrQ').value.trim().toLowerCase(), byId = {}; S.users.forEach(u=>byId[u.EmpID.toUpperCase()]=u);
+  const rows = S.users.filter(u=>!q || [u.EmpID,u.Name,u.Department,u.Role,u.Email].join(' ').toLowerCase().includes(q));
+  $('#usrBody').innerHTML = rows.map(u=>`<tr>
+    <td><b>${esc(u.EmpID)}</b></td><td>${esc(u.Name)}</td><td>${esc(u.Department)}</td><td>${esc(u.Role)}</td>
+    <td>${u.ManagerID ? esc((byId[u.ManagerID.toUpperCase()]||{}).Name || u.ManagerID) : '<span class="muted">—</span>'}</td>
+    <td>${esc(u.Email)}</td>
+    <td>${u.Active ? '<span class="badge b-Approved">Active</span>' : '<span class="badge b-Rejected">Inactive</span>'}</td>
+    <td><button class="btn sm" data-uedit="${esc(u.EmpID)}">Edit</button></td></tr>`).join('') || `<tr><td colspan="8" class="empty">No employees.</td></tr>`;
+}
+$('#usrQ').addEventListener('input', renderUsers);
+$('#btnAddUser').onclick = () => userForm();
+$('#usrBody').addEventListener('click', e => { const b = e.target.closest('[data-uedit]'); if (b) userForm(S.users.find(u=>u.EmpID===b.dataset.uedit)); });
+
+function userForm(u){
+  const isNew = !u; u = u || { Role:'Employee', Active:true };
+  const mgrs = S.users.filter(m=>['Manager','Admin'].includes(m.Role) && m.EmpID!==u.EmpID);
+  const depts = [...new Set(S.users.map(x=>x.Department).filter(Boolean))].sort();
+  openModal(isNew ? 'Add employee' : 'Edit employee — ' + u.EmpID, `
+    <form id="usrForm">
+      <div class="row2">
+        <label class="f"><span>Employee ID *</span><input type="text" name="EmpID" required ${isNew?'':'readonly'} value="${esc(u.EmpID||'')}" placeholder="e.g. EMP014" style="text-transform:uppercase"></label>
+        <label class="f"><span>Full name *</span><input type="text" name="Name" required value="${esc(u.Name||'')}"></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>Department</span><input type="text" name="Department" list="deptList" value="${esc(u.Department||'')}"><datalist id="deptList">${depts.map(d=>`<option value="${esc(d)}">`).join('')}</datalist></label>
+        <label class="f"><span>Email</span><input type="email" name="Email" value="${esc(u.Email||'')}"></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>Role *</span><select name="Role">${['Employee','Manager','Admin'].map(r=>`<option ${r===u.Role?'selected':''}>${r}</option>`).join('')}</select></label>
+        <label class="f"><span>Reports to (approver)</span><select name="ManagerID"><option value="">— None (Admin approves) —</option>${mgrs.map(m=>`<option value="${esc(m.EmpID)}" ${String(m.EmpID).toUpperCase()===String(u.ManagerID||'').toUpperCase()?'selected':''}>${esc(m.Name)} (${esc(m.EmpID)})</option>`).join('')}</select></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>${isNew?'Initial PIN *':'Reset PIN'}</span><input type="text" name="PIN" inputmode="numeric" pattern="\\d{4,8}" ${isNew?'required':''} placeholder="${isNew?'4–8 digits':'Leave blank to keep'}"></label>
+        <label class="f"><span>Status</span><select name="Active"><option value="1" ${u.Active?'selected':''}>Active</option><option value="0" ${!u.Active?'selected':''}>Inactive (cannot log in)</option></select></label>
+      </div>
+      <div class="hint">Managers approve expenses of employees who report to them. Admins can approve everyone's.</div>
+      <div class="err" id="usrErr"></div>
+    </form>`,
+    `<button class="btn" data-close>Cancel</button><button class="btn primary" id="usrSave">${isNew?'Add employee':'Save changes'}</button>`);
+  $('#usrSave').onclick = () => { const f = $('#usrForm'); if (!f.reportValidity()) return; const fd = new FormData(f);
+    busy($('#usrSave'), async () => {
+      try {
+        await api('saveUser', { user: { isNew, EmpID: fd.get('EmpID').trim().toUpperCase(), Name: fd.get('Name').trim(), Department: fd.get('Department').trim(),
+          Email: fd.get('Email').trim(), Role: fd.get('Role'), ManagerID: fd.get('ManagerID'), PIN: fd.get('PIN').trim(), Active: fd.get('Active')==='1' } });
+        closeModal(); toast(isNew ? 'Employee added' : 'Employee updated', 's'); await loadUsers(); await loadTeam();
+      } catch(err){ $('#usrErr').textContent = err.message; }
+    });
+  };
+}
+
+/* ---------- Change PIN ---------- */
+$('#btnPin').onclick = () => {
+  openModal('Change PIN', `<form id="pinForm">
+    <label class="f"><span>Current PIN</span><input type="password" name="o" inputmode="numeric" required autocomplete="current-password"></label>
+    <label class="f"><span>New PIN (4–8 digits)</span><input type="password" name="n" inputmode="numeric" pattern="\\d{4,8}" required autocomplete="new-password"></label>
+    <label class="f"><span>Confirm new PIN</span><input type="password" name="c" inputmode="numeric" required autocomplete="new-password"></label>
+    <div class="err" id="pinErr"></div></form>`,
+    `<button class="btn" data-close>Cancel</button><button class="btn primary" id="pinSave">Update PIN</button>`);
+  $('#pinSave').onclick = () => { const f = $('#pinForm'); if (!f.reportValidity()) return;
+    if (f.n.value !== f.c.value){ $('#pinErr').textContent = 'New PINs do not match.'; return; }
+    busy($('#pinSave'), async()=>{ try { await api('changePin',{ oldPin:f.o.value, newPin:f.n.value }); closeModal(); toast('PIN changed','s'); } catch(err){ $('#pinErr').textContent = err.message; } });
+  };
+};
+
+/* ---------- Modal ---------- */
+function openModal(title, body, foot){
+  $('#modalRoot').innerHTML = `<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="modal-h"><h3>${esc(title)}</h3><button class="x" data-close aria-label="Close">×</button></div>
+    <div class="modal-b">${body}</div><div class="modal-f">${foot}</div></div></div>`;
+  const first = $('#modalRoot').querySelector('input:not([readonly]):not([type=hidden]),select,textarea'); if (first) first.focus();
+}
+function closeModal(){ $('#modalRoot').innerHTML = ''; }
+$('#modalRoot').addEventListener('click', e => { if (e.target.matches('[data-close]') || e.target.classList.contains('modal-bg')) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key==='Escape') closeModal(); });
+
+/* ---------- CSV ---------- */
+function csv(filename, rows, cols){
+  if (!rows.length){ toast('Nothing to export'); return; }
+  const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const text = '﻿' + [cols.join(','), ...rows.map(r=>cols.map(c=>cell(r[c])).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})); a.download = filename; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+/* =====================================================================
+ *  DEMO BACKEND — mirrors the Apps Script API using localStorage.
+ *  Only used when API_URL is empty.
+ * ===================================================================== */
+const Demo = (() => {
+  const KEY = 'exp_demo_db_v1';
+  const settings = { orgName:'Demo Organisation', currency:'₹',
+    categories:['Travel / Conveyance','Food & Meals','Fuel','Lodging','Telephone / Internet','Office Supplies','Client Meeting','Miscellaneous'],
+    paymentModes:['Cash','UPI','Company Card','Personal Card','Bank Transfer'], receiptRequiredAbove:500, maxBackdateDays:30 };
+  const blobs = {};
+  function seed(){
+    const users = [
+      { EmpID:'ADMIN01', Name:'Anita Rao', Email:'', Department:'Management', Role:'Admin', ManagerID:'', PIN:'1234', Active:true },
+      { EmpID:'MGR01', Name:'Vikram Shah', Email:'', Department:'Sales', Role:'Manager', ManagerID:'ADMIN01', PIN:'1111', Active:true },
+      { EmpID:'EMP01', Name:'Priya Nair', Email:'', Department:'Sales', Role:'Employee', ManagerID:'MGR01', PIN:'2222', Active:true },
+      { EmpID:'EMP02', Name:'Rahul Verma', Email:'', Department:'Sales', Role:'Employee', ManagerID:'MGR01', PIN:'2222', Active:true },
+      { EmpID:'EMP03', Name:'Sneha Iyer', Email:'', Department:'Operations', Role:'Employee', ManagerID:'ADMIN01', PIN:'2222', Active:true },
+      { EmpID:'EMP04', Name:'Arjun Mehta', Email:'', Department:'Field Service', Role:'Employee', ManagerID:'ADMIN01', PIN:'2222', Active:true },
+    ];
+    let r = 7; const rnd = () => (r = (r*16807) % 2147483647) / 2147483647;
+    const desc = { 'Travel / Conveyance':['Auto to client site','Cab to airport','Metro card recharge'], 'Food & Meals':['Lunch during site visit','Team dinner'],
+      'Fuel':['Petrol for field visit','Diesel – company vehicle'], 'Lodging':['Hotel stay – Pune'], 'Telephone / Internet':['Mobile recharge'],
+      'Office Supplies':['Printer cartridge','Stationery'], 'Client Meeting':['Coffee meeting with client'], 'Miscellaneous':['Courier charges'] };
+    const base = { 'Travel / Conveyance':350, 'Food & Meals':400, 'Fuel':900, 'Lodging':3200, 'Telephone / Internet':599, 'Office Supplies':650, 'Client Meeting':800, 'Miscellaneous':250 };
+    const expenses = []; let n = 1;
+    for (let d = 40; d >= 0; d--){
+      const date = addDays(today(), -d);
+      users.filter(u=>u.Role!=='Admin').forEach(u => {
+        if (rnd() < 0.45) return;
+        const cat = settings.categories[Math.floor(rnd()*settings.categories.length)];
+        const amt = Math.round(base[cat]*(0.5+rnd()));
+        const status = d > 6 ? (rnd()<0.88?'Approved':'Rejected') : (d > 2 && rnd()<0.5 ? 'Approved' : 'Pending');
+        const rev = users.find(m=>m.EmpID===u.ManagerID);
+        expenses.push({ ExpenseID:'EXP-DEMO-'+String(n++).padStart(4,'0'), EmpID:u.EmpID, EmpName:u.Name, Department:u.Department, Date:date, Category:cat,
+          Description: desc[cat][Math.floor(rnd()*desc[cat].length)], Amount:amt, PaymentMode: settings.paymentModes[Math.floor(rnd()*4)], ReceiptURL:'',
+          Status:status, SubmittedAt: date+' 18:30:00', UpdatedAt: date+' 18:30:00',
+          ReviewedBy: status==='Pending' ? '' : `${rev.Name} (${rev.EmpID})`, ReviewedAt: status==='Pending' ? '' : addDays(date,1)+' 10:05:00',
+          Remarks: status==='Rejected' ? 'Receipt missing / not legible' : '' });
+      });
+    }
+    return { users, expenses, sessions:{} };
+  }
+  let db = (()=>{ try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch(e){ return seed(); } })();
+  const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+  const up = v => String(v||'').trim().toUpperCase();
+  const pub = u => ({ EmpID:u.EmpID, Name:u.Name, Email:u.Email, Department:u.Department, Role:u.Role, ManagerID:u.ManagerID||'' });
+  const now = () => { const d = new Date(); return ymd(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()); };
+  const fail = m => ({ ok:false, error:m });
+  const scope = me => { const s = {}; db.users.forEach(u => { if (u.EmpID!==me.EmpID && (me.Role==='Admin' || up(u.ManagerID)===me.EmpID)) s[u.EmpID]=1; }); return s; };
+
+  function handle(req, raw){
+    try {
+      if (req.action==='login'){
+        const u = db.users.find(x=>x.EmpID===up(req.empId));
+        if (!u || !u.Active || u.PIN!==String(req.pin)) return fail('Invalid Employee ID or PIN.');
+        const token = Math.random().toString(36).slice(2)+Date.now(); db.sessions[token]=u.EmpID; save();
+        return { ok:true, token, user:pub(u), settings };
+      }
+      const me = db.users.find(x=>x.EmpID===db.sessions[req.token]);
+      if (!me || !me.Active) return fail('SESSION_EXPIRED');
+      const isMgr = ['Manager','Admin'].includes(me.Role);
+      switch (req.action){
+        case 'logout': delete db.sessions[req.token]; save(); return { ok:true };
+        case 'bootstrap': return { ok:true, user:pub(me), settings };
+        case 'myExpenses': return { ok:true, expenses: db.expenses.filter(e=>e.EmpID===me.EmpID).sort((a,b)=>b.Date.localeCompare(a.Date)) };
+        case 'saveExpense': {
+          const x = req.expense;
+          if (x.Date > today()) return fail('Expense date cannot be in the future.');
+          if (x.Date < addDays(today(), -settings.maxBackdateDays)) return fail(`Expenses older than ${settings.maxBackdateDays} days cannot be submitted.`);
+          if (!(x.Amount>0)) return fail('Enter a valid amount.');
+          let e = x.ExpenseID ? db.expenses.find(y=>y.ExpenseID===x.ExpenseID) : null;
+          if (x.ExpenseID && (!e || e.EmpID!==me.EmpID)) return fail('Expense not found.');
+          if (e && e.Status==='Approved') return fail('Approved expenses cannot be edited.');
+          let url = e ? e.ReceiptURL : ''; if (x.removeReceipt) url = '';
+          if (raw.receipt && raw.receipt._blob) url = URL.createObjectURL(raw.receipt._blob);
+          if (x.Amount > settings.receiptRequiredAbove && !url) return fail('A receipt is required for expenses above ₹'+settings.receiptRequiredAbove+'.');
+          const fields = { Date:x.Date, Category:x.Category, Description:x.Description, Amount:x.Amount, PaymentMode:x.PaymentMode, ReceiptURL:url, Status:'Pending', UpdatedAt:now(), ReviewedBy:'', ReviewedAt:'' };
+          if (e) { fields.Remarks = e.Status==='Rejected' && e.Remarks ? 'Resubmitted. Earlier: '+e.Remarks : ''; Object.assign(e, fields); }
+          else db.expenses.push(Object.assign({ ExpenseID:'EXP-'+Date.now().toString(36).toUpperCase(), EmpID:me.EmpID, EmpName:me.Name, Department:me.Department, SubmittedAt:now(), Remarks:'' }, fields));
+          save(); return { ok:true };
+        }
+        case 'deleteExpense': {
+          const i = db.expenses.findIndex(y=>y.ExpenseID===req.id && y.EmpID===me.EmpID);
+          if (i<0) return fail('Expense not found.'); if (db.expenses[i].Status==='Approved') return fail('Approved expenses cannot be deleted.');
+          db.expenses.splice(i,1); save(); return { ok:true };
+        }
+        case 'changePin':
+          if (me.PIN!==String(req.oldPin)) return fail('Current PIN is incorrect.');
+          if (!/^\d{4,8}$/.test(req.newPin)) return fail('New PIN must be 4–8 digits.');
+          me.PIN = req.newPin; save(); return { ok:true };
+        case 'teamExpenses': {
+          if (!isMgr) return fail('You are not allowed to do this.');
+          const s = scope(me);
+          return { ok:true, expenses: db.expenses.filter(e=>s[e.EmpID]).sort((a,b)=>b.Date.localeCompare(a.Date)),
+            employees: db.users.filter(u=>s[u.EmpID]).map(u=>Object.assign(pub(u),{Active:u.Active})) };
+        }
+        case 'review': {
+          if (!isMgr) return fail('You are not allowed to do this.');
+          if (req.status==='Rejected' && !req.remark) return fail('Please give a reason for rejection.');
+          const s = scope(me); let updated=0, skipped=0;
+          req.ids.forEach(id => { const e = db.expenses.find(y=>y.ExpenseID===id);
+            if (!e || !s[e.EmpID] || e.Status!=='Pending') { skipped++; return; }
+            Object.assign(e, { Status:req.status, ReviewedBy:`${me.Name} (${me.EmpID})`, ReviewedAt:now(), Remarks:req.remark||'' }); updated++; });
+          save(); return { ok:true, updated, skipped };
+        }
+        case 'listUsers':
+          if (me.Role!=='Admin') return fail('You are not allowed to do this.');
+          return { ok:true, users: db.users.map(u=>Object.assign(pub(u),{Active:u.Active})) };
+        case 'saveUser': {
+          if (me.Role!=='Admin') return fail('You are not allowed to do this.');
+          const u = req.user, id = up(u.EmpID); let ex = db.users.find(x=>x.EmpID===id);
+          if (!/^[A-Z0-9_\-]{2,20}$/.test(id)) return fail('Employee ID: 2–20 letters/numbers.');
+          if (u.isNew && ex) return fail('Employee ID '+id+' already exists.');
+          if (u.PIN && !/^\d{4,8}$/.test(u.PIN)) return fail('PIN must be 4–8 digits.');
+          if (ex && ex.EmpID===me.EmpID && (!u.Active || u.Role!=='Admin')) return fail('You cannot deactivate or demote your own account.');
+          const rec = { EmpID:id, Name:u.Name, Email:u.Email, Department:u.Department, Role:u.Role, ManagerID:up(u.ManagerID), Active:u.Active };
+          if (ex) Object.assign(ex, rec, u.PIN ? { PIN:u.PIN } : {}); else db.users.push(Object.assign(rec, { PIN:u.PIN }));
+          save(); return { ok:true };
+        }
+      }
+      return fail('Unknown action');
+    } catch(e){ return fail(e.message); }
+  }
+  return { handle, reset(){ localStorage.removeItem(KEY); db = seed(); save(); } };
+})();
+$('#demoReset').onclick = () => { if (confirm('Reset all demo data?')) { Demo.reset(); signOut(true); toast('Demo data reset'); } };
+
+/* ---------- Boot ---------- */
+(async function boot(){
+  if (DEMO) $('#demoHint').innerHTML = '<b>Demo logins</b> — Admin: <code>ADMIN01 / 1234</code> · Manager: <code>MGR01 / 1111</code> · Employee: <code>EMP01 / 2222</code>';
+  const tok = localStorage.getItem('exp_token');
+  if (!tok) return;
+  S.token = tok; loading(true);
+  try { const r = await api('bootstrap'); await enterApp(r.user, r.settings); }
+  catch(e){ S.token = null; localStorage.removeItem('exp_token'); }
+  finally { loading(false); }
+})();
+</script>
+</body>
+</html>
