@@ -219,7 +219,7 @@
           <label>To<input type="date" id="revTo"></label>
           <label>Status<select id="revStatus"><option value="Pending">Pending</option><option value="">All</option><option>Approved</option><option>Rejected</option></select></label>
           <label>Employee<select id="revEmp"><option value="">All employees</option></select></label>
-          <label>Department<select id="revDept"><option value="">All</option></select></label>
+          <label>Location<select id="revLoc"><option value="">All</option></select></label>
           <label>Category<select id="revCat"><option value="">All</option></select></label>
           <label class="grow">Search<input type="search" id="revQ" placeholder="Description, ID…"></label>
         </div>
@@ -243,7 +243,7 @@
         <div class="toolbar" style="border-bottom:none;border-radius:var(--radius)">
           <label>From<input type="date" id="anFrom"></label>
           <label>To<input type="date" id="anTo"></label>
-          <label>Department<select id="anDept"><option value="">All</option></select></label>
+          <label>Location<select id="anLoc"><option value="">All</option></select></label>
           <label>Include<select id="anInc"><option value="noRej">Pending + Approved</option><option value="Approved">Approved only</option><option value="all">All (incl. rejected)</option></select></label>
           <div class="grow"></div>
           <button class="btn sm" data-range="month">This month</button>
@@ -254,14 +254,22 @@
       <div class="kpis" id="anKpis"></div>
       <div class="charts">
         <div class="panel"><div class="panel-h"><h2>Daily spend</h2></div><div class="panel-b"><div class="chart-box"><canvas id="chDaily"></canvas></div></div></div>
-        <div class="panel"><div class="panel-h"><h2>Spend by category</h2></div><div class="panel-b"><div class="chart-box"><canvas id="chCat"></canvas></div></div></div>
+        <div class="panel"><div class="panel-h"><h2>Spend by location</h2></div><div class="panel-b"><div class="chart-box"><canvas id="chLoc"></canvas></div></div></div>
+        <div class="panel"><div class="panel-h"><h2>Spend by category</h2></div><div class="panel-b"><div class="chart-box tall"><canvas id="chCat"></canvas></div></div></div>
         <div class="panel"><div class="panel-h"><h2>Top 10 employees by spend</h2></div><div class="panel-b"><div class="chart-box tall"><canvas id="chEmp"></canvas></div></div></div>
-        <div class="panel"><div class="panel-h"><h2>Spend by department</h2></div><div class="panel-b"><div class="chart-box tall"><canvas id="chDept"></canvas></div></div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h2>Location summary</h2><button class="btn sm" id="anLocCsv">⤓ Export CSV</button></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Location</th><th class="num">Employees claiming</th><th class="num">Claims</th><th class="num">Total</th><th class="num">Share</th><th class="num">Avg / employee</th><th class="num">Approved</th><th class="num">Pending</th><th class="num">Rejected</th><th>Top category</th></tr></thead>
+          <tbody id="anLocBody"></tbody>
+          <tfoot id="anLocFoot"></tfoot>
+        </table></div>
       </div>
       <div class="panel">
         <div class="panel-h"><h2>Employee summary</h2><button class="btn sm" id="anCsv">⤓ Export CSV</button></div>
         <div class="tbl-wrap"><table>
-          <thead><tr><th>Employee</th><th>Department</th><th class="num">Claims</th><th class="num">Total</th><th class="num">Approved</th><th class="num">Pending</th><th class="num">Rejected</th></tr></thead>
+          <thead><tr><th>Employee</th><th>Location</th><th class="num">Claims</th><th class="num">Total</th><th class="num">Approved</th><th class="num">Pending</th><th class="num">Rejected</th></tr></thead>
           <tbody id="anBody"></tbody>
         </table></div>
       </div>
@@ -276,7 +284,7 @@
           <button class="btn primary" id="btnAddUser">+ Add employee</button>
         </div>
         <div class="tbl-wrap"><table>
-          <thead><tr><th>Emp ID</th><th>Name</th><th>Department</th><th>Role</th><th>Reports to</th><th>Email</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Emp ID</th><th>Name</th><th>Location</th><th>Role</th><th>Reports to</th><th>Email</th><th>Status</th><th></th></tr></thead>
           <tbody id="usrBody"></tbody>
         </table></div>
       </div>
@@ -293,7 +301,7 @@
  *  CONFIGURATION — paste your Google Apps Script Web App URL here.
  *  Leave empty to run in DEMO mode (data stays in this browser only).
  * ===================================================================== */
-const API_URL = 'https://script.google.com/macros/s/AKfycbxJ98Ed0RPwzZhfQUJHN9c2NhiNy9z8w15OvF5zW7-E7ygroLjk63UJL9MzbBgk7NIM/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwpyF7PSU8aTUUwcnS4OkeFSTZNkg5ntYRuRMFgOl2OMulsLE1Vo2BBbRkYG0jspiGM/exec';
 
 /* ===================================================================== */
 const DEMO = !API_URL;
@@ -373,7 +381,8 @@ async function enterApp(user, settings){
   $('#demoBanner').classList.toggle('hidden', !DEMO);
   fillSelect('#myCat', settings.categories, 'All'); fillSelect('#revCat', settings.categories, 'All');
   $('#myMonth').value = monthStr(new Date());
-  $('#revFrom').value = ''; $('#revTo').value = '';
+  $('#revFrom').value = ''; $('#revTo').value = ''; $('#revQ').value = ''; $('#revStatus').value = 'Pending';
+  ['#revEmp','#revLoc','#revCat','#anLoc','#myStatus','#myCat'].forEach(s=>{ $(s).value = ''; });
   setRange('month');
   switchTab('my');
   loading(true);
@@ -533,14 +542,21 @@ async function loadTeam(){
   const r = await api('teamExpenses');
   S.team = r.expenses; S.employees = r.employees;
   fillSelect('#revEmp', S.employees.slice().sort((a,b)=>a.Name.localeCompare(b.Name)), 'All employees', 'EmpID', e=>`${e.Name} (${e.EmpID})`);
-  const depts = [...new Set(S.employees.map(e=>e.Department).filter(Boolean))].sort();
-  fillSelect('#revDept', depts, 'All'); fillSelect('#anDept', depts, 'All');
+  const locs = allLocations(S.employees);
+  fillSelect('#revLoc', locs, 'All locations'); fillSelect('#anLoc', locs, 'All locations');
   renderReview(); if (S.tab==='analytics') renderAnalytics();
 }
 
+/** Locations from Settings, plus any older values still present on records. */
+function allLocations(records){
+  const set = new Set(S.settings.locations || []);
+  (records || []).forEach(r => r.Location && set.add(r.Location));
+  return [...set].sort((a,b)=>a.localeCompare(b));
+}
+
 function reviewRows(){
-  const f=$('#revFrom').value, t=$('#revTo').value, st=$('#revStatus').value, emp=$('#revEmp').value, dp=$('#revDept').value, cat=$('#revCat').value, q=$('#revQ').value.trim().toLowerCase();
-  return S.team.filter(x => (!f||x.Date>=f) && (!t||x.Date<=t) && (!st||x.Status===st) && (!emp||x.EmpID===emp) && (!dp||x.Department===dp) && (!cat||x.Category===cat)
+  const f=$('#revFrom').value, t=$('#revTo').value, st=$('#revStatus').value, emp=$('#revEmp').value, dp=$('#revLoc').value, cat=$('#revCat').value, q=$('#revQ').value.trim().toLowerCase();
+  return S.team.filter(x => (!f||x.Date>=f) && (!t||x.Date<=t) && (!st||x.Status===st) && (!emp||x.EmpID===emp) && (!dp||x.Location===dp) && (!cat||x.Category===cat)
     && (!q || [x.Description,x.ExpenseID,x.EmpName,x.EmpID].join(' ').toLowerCase().includes(q)));
 }
 
@@ -562,7 +578,7 @@ function renderReview(){
   $('#revBody').innerHTML = rows.length ? rows.map(x => `<tr>
       <td>${x.Status==='Pending' ? `<input type="checkbox" class="rchk" value="${esc(x.ExpenseID)}" aria-label="Select">` : ''}</td>
       <td style="white-space:nowrap">${fmtDate(x.Date)}</td>
-      <td><b>${esc(x.EmpName)}</b><div class="muted">${esc(x.EmpID)}${x.Department?' · '+esc(x.Department):''}</div></td>
+      <td><b>${esc(x.EmpName)}</b><div class="muted">${esc(x.EmpID)}${x.Location?' · '+esc(x.Location):''}</div></td>
       <td>${esc(x.Category)}</td>
       <td class="desc">${esc(x.Description)}<div class="muted" style="font-size:11.5px">${esc(x.ExpenseID)} · submitted ${esc(String(x.SubmittedAt).slice(0,16))}</div></td>
       <td>${esc(x.PaymentMode)}</td>
@@ -580,7 +596,7 @@ function updateSel(){
   $('#revSel').textContent = ids.length ? `${ids.length} selected · ${money(amt)}` : '';
   $('#bulkApprove').disabled = $('#bulkReject').disabled = !ids.length;
 }
-['#revFrom','#revTo','#revStatus','#revEmp','#revDept','#revCat'].forEach(s=>$(s).addEventListener('change', renderReview));
+['#revFrom','#revTo','#revStatus','#revEmp','#revLoc','#revCat'].forEach(s=>$(s).addEventListener('change', renderReview));
 $('#revQ').addEventListener('input', renderReview);
 $('#revAll').addEventListener('change', e => { $$('.rchk').forEach(c=>c.checked=e.target.checked); updateSel(); });
 $('#revBody').addEventListener('change', e => { if (e.target.classList.contains('rchk')) updateSel(); });
@@ -592,7 +608,7 @@ $('#bulkApprove').onclick = () => reviewDialog(selectedIds(), 'Approved');
 $('#bulkReject').onclick = () => reviewDialog(selectedIds(), 'Rejected');
 $('#revRefresh').onclick = e => busy(e.currentTarget, ()=>loadTeam().catch(err=>toast(err.message,'e')));
 $('#revCsv').onclick = () => csv(`team-expenses-${today()}.csv`, S.revRows || [],
-  ['ExpenseID','Date','EmpID','EmpName','Department','Category','Description','PaymentMode','Amount','Status','SubmittedAt','ReviewedBy','ReviewedAt','Remarks','ReceiptURL']);
+  ['ExpenseID','Date','EmpID','EmpName','Location','Category','Description','PaymentMode','Amount','Status','SubmittedAt','ReviewedBy','ReviewedAt','Remarks','ReceiptURL']);
 
 function reviewDialog(ids, status){
   const items = S.team.filter(x=>ids.includes(x.ExpenseID)); if (!items.length) return;
@@ -626,12 +642,12 @@ function setRange(r){
   if (r==='30'){ $('#anFrom').value = addDays(today(), -29); $('#anTo').value = today(); }
 }
 $$('[data-range]').forEach(b=>b.onclick=()=>{ setRange(b.dataset.range); renderAnalytics(); });
-['#anFrom','#anTo','#anDept','#anInc'].forEach(s=>$(s).addEventListener('change', renderAnalytics));
+['#anFrom','#anTo','#anLoc','#anInc'].forEach(s=>$(s).addEventListener('change', renderAnalytics));
 
 function renderAnalytics(){
   if (typeof Chart === 'undefined') { toast('Charts library failed to load (check internet).','e'); return; }
-  const f=$('#anFrom').value, t=$('#anTo').value, dp=$('#anDept').value, inc=$('#anInc').value;
-  const scoped = S.team.filter(x => (!f||x.Date>=f) && (!t||x.Date<=t) && (!dp||x.Department===dp));
+  const f=$('#anFrom').value, t=$('#anTo').value, dp=$('#anLoc').value, inc=$('#anInc').value;
+  const scoped = S.team.filter(x => (!f||x.Date>=f) && (!t||x.Date<=t) && (!dp||x.Location===dp));
   const rows = scoped.filter(x => inc==='all' ? true : inc==='Approved' ? x.Status==='Approved' : x.Status!=='Rejected');
   const by = (arr, key) => { const m = new Map(); arr.forEach(x=>{ const k = typeof key==='function'?key(x):x[key]; m.set(k,(m.get(k)||0)+Number(x.Amount)); }); return m; };
   const people = new Set(rows.map(x=>x.EmpID));
@@ -656,20 +672,42 @@ function renderAnalytics(){
   const cats = top(by(rows,'Category'), 12); barChart('chCat', cats.map(c=>c[0]), cats.map(c=>c[1]), true);
   const names = {}; rows.forEach(x=>names[x.EmpID]=x.EmpName);
   const emps = top(by(rows,'EmpID'), 10); barChart('chEmp', emps.map(e=>names[e[0]]||e[0]), emps.map(e=>e[1]), true);
-  const dpts = top(by(rows, x=>x.Department||'—'), 12); barChart('chDept', dpts.map(d=>d[0]), dpts.map(d=>d[1]), true);
+  const locs = top(by(rows, x=>x.Location||'—'), 15); barChart('chLoc', locs.map(d=>d[0]), locs.map(d=>d[1]), true);
+
+  // location summary table — totals exclude rejected; status columns show every status
+  const la = {};
+  scoped.forEach(x => { const k = x.Location || '—';
+    const a = la[k] ||= { emps:new Set(), n:0, total:0, Approved:0, Pending:0, Rejected:0, cats:{} };
+    a.n++; a[x.Status] = (a[x.Status]||0) + Number(x.Amount);
+    if (x.Status !== 'Rejected'){ a.total += Number(x.Amount); a.emps.add(x.EmpID); a.cats[x.Category] = (a.cats[x.Category]||0) + Number(x.Amount); } });
+  const grand = Object.values(la).reduce((s,a)=>s+a.total,0);
+  const llist = Object.entries(la).sort((a,b)=>b[1].total-a[1].total).map(([k,a]) => {
+    const tc = Object.entries(a.cats).sort((p,q)=>q[1]-p[1])[0];
+    return { Location:k, Employees:a.emps.size, Claims:a.n, TotalExclRejected:a.total, SharePct: grand ? Math.round(a.total/grand*1000)/10 : 0,
+      AvgPerEmployee: a.emps.size ? Math.round(a.total/a.emps.size) : 0, Approved:a.Approved, Pending:a.Pending, Rejected:a.Rejected, TopCategory: tc ? tc[0] : '' };
+  });
+  S.anLocRows = llist;
+  $('#anLocBody').innerHTML = llist.length ? llist.map(r=>`<tr><td><b>${esc(r.Location)}</b></td><td class="num">${r.Employees}</td><td class="num">${r.Claims}</td>
+    <td class="num"><b>${money(r.TotalExclRejected)}</b></td><td class="num">${r.SharePct}%</td><td class="num">${money(r.AvgPerEmployee)}</td>
+    <td class="num">${money(r.Approved)}</td><td class="num">${money(r.Pending)}</td><td class="num">${money(r.Rejected)}</td><td>${esc(r.TopCategory)}</td></tr>`).join('')
+    : `<tr><td colspan="10" class="empty">No data for this period.</td></tr>`;
+  $('#anLocFoot').innerHTML = llist.length ? `<tr><td>All locations</td><td class="num">${new Set(scoped.filter(x=>x.Status!=='Rejected').map(x=>x.EmpID)).size}</td><td class="num">${scoped.length}</td>
+    <td class="num">${money(grand)}</td><td class="num">100%</td><td></td><td class="num">${money(sum(llist,r=>r.Approved))}</td><td class="num">${money(sum(llist,r=>r.Pending))}</td><td class="num">${money(sum(llist,r=>r.Rejected))}</td><td></td></tr>` : '';
 
   // employee summary table
   const agg = {};
-  scoped.forEach(x => { const a = agg[x.EmpID] ||= { name:x.EmpName, dept:x.Department, n:0, total:0, Approved:0, Pending:0, Rejected:0 };
+  scoped.forEach(x => { const a = agg[x.EmpID] ||= { name:x.EmpName, loc:x.Location, n:0, total:0, Approved:0, Pending:0, Rejected:0 };
     a.n++; a[x.Status] = (a[x.Status]||0) + Number(x.Amount); if (x.Status!=='Rejected') a.total += Number(x.Amount); });
   const list = Object.entries(agg).sort((a,b)=>b[1].total-a[1].total); S.anRows = list;
-  $('#anBody').innerHTML = list.length ? list.map(([id,a])=>`<tr><td><b>${esc(a.name)}</b> <span class="muted">${esc(id)}</span></td><td>${esc(a.dept||'')}</td>
+  $('#anBody').innerHTML = list.length ? list.map(([id,a])=>`<tr><td><b>${esc(a.name)}</b> <span class="muted">${esc(id)}</span></td><td>${esc(a.loc||'')}</td>
     <td class="num">${a.n}</td><td class="num"><b>${money(a.total)}</b></td><td class="num">${money(a.Approved)}</td><td class="num">${money(a.Pending)}</td><td class="num">${money(a.Rejected)}</td></tr>`).join('')
     : `<tr><td colspan="7" class="empty">No data for this period.</td></tr>`;
 }
+$('#anLocCsv').onclick = () => csv(`location-summary-${$('#anFrom').value}_to_${$('#anTo').value}.csv`, S.anLocRows || [],
+  ['Location','Employees','Claims','TotalExclRejected','SharePct','AvgPerEmployee','Approved','Pending','Rejected','TopCategory']);
 $('#anCsv').onclick = () => csv(`employee-summary-${$('#anFrom').value}_to_${$('#anTo').value}.csv`,
-  (S.anRows||[]).map(([id,a])=>({EmpID:id, Name:a.name, Department:a.dept, Claims:a.n, TotalExclRejected:a.total, Approved:a.Approved, Pending:a.Pending, Rejected:a.Rejected})),
-  ['EmpID','Name','Department','Claims','TotalExclRejected','Approved','Pending','Rejected']);
+  (S.anRows||[]).map(([id,a])=>({EmpID:id, Name:a.name, Location:a.loc, Claims:a.n, TotalExclRejected:a.total, Approved:a.Approved, Pending:a.Pending, Rejected:a.Rejected})),
+  ['EmpID','Name','Location','Claims','TotalExclRejected','Approved','Pending','Rejected']);
 
 function barChart(id, labels, data, horizontal, tipLabels){
   const color = getComputedStyle(document.documentElement).getPropertyValue('--series-1').trim();
@@ -694,9 +732,9 @@ function barChart(id, labels, data, horizontal, tipLabels){
 async function loadUsers(){ const r = await api('listUsers'); S.users = r.users; renderUsers(); }
 function renderUsers(){
   const q = $('#usrQ').value.trim().toLowerCase(), byId = {}; S.users.forEach(u=>byId[u.EmpID.toUpperCase()]=u);
-  const rows = S.users.filter(u=>!q || [u.EmpID,u.Name,u.Department,u.Role,u.Email].join(' ').toLowerCase().includes(q));
+  const rows = S.users.filter(u=>!q || [u.EmpID,u.Name,u.Location,u.Role,u.Email].join(' ').toLowerCase().includes(q));
   $('#usrBody').innerHTML = rows.map(u=>`<tr>
-    <td><b>${esc(u.EmpID)}</b></td><td>${esc(u.Name)}</td><td>${esc(u.Department)}</td><td>${esc(u.Role)}</td>
+    <td><b>${esc(u.EmpID)}</b></td><td>${esc(u.Name)}</td><td>${esc(u.Location)}</td><td>${esc(u.Role)}</td>
     <td>${u.ManagerID ? esc((byId[u.ManagerID.toUpperCase()]||{}).Name || u.ManagerID) : '<span class="muted">—</span>'}</td>
     <td>${esc(u.Email)}</td>
     <td>${u.Active ? '<span class="badge b-Approved">Active</span>' : '<span class="badge b-Rejected">Inactive</span>'}</td>
@@ -709,7 +747,7 @@ $('#usrBody').addEventListener('click', e => { const b = e.target.closest('[data
 function userForm(u){
   const isNew = !u; u = u || { Role:'Employee', Active:true };
   const mgrs = S.users.filter(m=>['Manager','Admin'].includes(m.Role) && m.EmpID!==u.EmpID);
-  const depts = [...new Set(S.users.map(x=>x.Department).filter(Boolean))].sort();
+  const locs = allLocations(S.users);
   openModal(isNew ? 'Add employee' : 'Edit employee — ' + u.EmpID, `
     <form id="usrForm">
       <div class="row2">
@@ -717,7 +755,7 @@ function userForm(u){
         <label class="f"><span>Full name *</span><input type="text" name="Name" required value="${esc(u.Name||'')}"></label>
       </div>
       <div class="row2">
-        <label class="f"><span>Department</span><input type="text" name="Department" list="deptList" value="${esc(u.Department||'')}"><datalist id="deptList">${depts.map(d=>`<option value="${esc(d)}">`).join('')}</datalist></label>
+        <label class="f"><span>Base location *</span><select name="Location" required><option value="">Select…</option>${locs.map(l=>`<option ${l===u.Location?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
         <label class="f"><span>Email</span><input type="email" name="Email" value="${esc(u.Email||'')}"></label>
       </div>
       <div class="row2">
@@ -728,14 +766,14 @@ function userForm(u){
         <label class="f"><span>${isNew?'Initial PIN *':'Reset PIN'}</span><input type="text" name="PIN" inputmode="numeric" pattern="\\d{4,8}" ${isNew?'required':''} placeholder="${isNew?'4–8 digits':'Leave blank to keep'}"></label>
         <label class="f"><span>Status</span><select name="Active"><option value="1" ${u.Active?'selected':''}>Active</option><option value="0" ${!u.Active?'selected':''}>Inactive (cannot log in)</option></select></label>
       </div>
-      <div class="hint">Managers approve expenses of employees who report to them. Admins can approve everyone's.</div>
+      <div class="hint">Every expense the employee records is tagged with this location. To add a new location, add it to <b>Locations</b> in the Settings sheet.<br>Managers approve expenses of employees who report to them. Admins can approve everyone's.</div>
       <div class="err" id="usrErr"></div>
     </form>`,
     `<button class="btn" data-close>Cancel</button><button class="btn primary" id="usrSave">${isNew?'Add employee':'Save changes'}</button>`);
   $('#usrSave').onclick = () => { const f = $('#usrForm'); if (!f.reportValidity()) return; const fd = new FormData(f);
     busy($('#usrSave'), async () => {
       try {
-        await api('saveUser', { user: { isNew, EmpID: fd.get('EmpID').trim().toUpperCase(), Name: fd.get('Name').trim(), Department: fd.get('Department').trim(),
+        await api('saveUser', { user: { isNew, EmpID: fd.get('EmpID').trim().toUpperCase(), Name: fd.get('Name').trim(), Location: fd.get('Location'),
           Email: fd.get('Email').trim(), Role: fd.get('Role'), ManagerID: fd.get('ManagerID'), PIN: fd.get('PIN').trim(), Active: fd.get('Active')==='1' } });
         closeModal(); toast(isNew ? 'Employee added' : 'Employee updated', 's'); await loadUsers(); await loadTeam();
       } catch(err){ $('#usrErr').textContent = err.message; }
@@ -782,19 +820,19 @@ function csv(filename, rows, cols){
  *  Only used when API_URL is empty.
  * ===================================================================== */
 const Demo = (() => {
-  const KEY = 'exp_demo_db_v1';
+  const KEY = 'exp_demo_db_v2';
   const settings = { orgName:'Genstar Nettvox', currency:'₹',
     categories:['Travel / Conveyance','Food & Meals','Fuel','Lodging','Telephone / Internet','Office Supplies','Client Meeting','Miscellaneous'],
-    paymentModes:['Cash','UPI','Company Card','Personal Card','Bank Transfer'], receiptRequiredAbove:500, maxBackdateDays:30 };
+    paymentModes:['Cash','UPI','Company Card','Personal Card','Bank Transfer'], locations:['Kolkata','Siliguri','Bhubaneswar','Guwahati'], receiptRequiredAbove:500, maxBackdateDays:30 };
   const blobs = {};
   function seed(){
     const users = [
-      { EmpID:'ADMIN01', Name:'Anita Rao', Email:'', Department:'Management', Role:'Admin', ManagerID:'', PIN:'1234', Active:true },
-      { EmpID:'MGR01', Name:'Vikram Shah', Email:'', Department:'Sales', Role:'Manager', ManagerID:'ADMIN01', PIN:'1111', Active:true },
-      { EmpID:'EMP01', Name:'Priya Nair', Email:'', Department:'Sales', Role:'Employee', ManagerID:'MGR01', PIN:'2222', Active:true },
-      { EmpID:'EMP02', Name:'Rahul Verma', Email:'', Department:'Sales', Role:'Employee', ManagerID:'MGR01', PIN:'2222', Active:true },
-      { EmpID:'EMP03', Name:'Sneha Iyer', Email:'', Department:'Operations', Role:'Employee', ManagerID:'ADMIN01', PIN:'2222', Active:true },
-      { EmpID:'EMP04', Name:'Arjun Mehta', Email:'', Department:'Field Service', Role:'Employee', ManagerID:'ADMIN01', PIN:'2222', Active:true },
+      { EmpID:'ADMIN01', Name:'Anita Rao', Email:'', Location:'Kolkata', Role:'Admin', ManagerID:'', PIN:'1234', Active:true },
+      { EmpID:'MGR01', Name:'Vikram Shah', Email:'', Location:'Kolkata', Role:'Manager', ManagerID:'ADMIN01', PIN:'1111', Active:true },
+      { EmpID:'EMP01', Name:'Priya Nair', Email:'', Location:'Kolkata', Role:'Employee', ManagerID:'MGR01', PIN:'2222', Active:true },
+      { EmpID:'EMP02', Name:'Rahul Verma', Email:'', Location:'Siliguri', Role:'Employee', ManagerID:'MGR01', PIN:'2222', Active:true },
+      { EmpID:'EMP03', Name:'Sneha Iyer', Email:'', Location:'Bhubaneswar', Role:'Employee', ManagerID:'ADMIN01', PIN:'2222', Active:true },
+      { EmpID:'EMP04', Name:'Arjun Mehta', Email:'', Location:'Guwahati', Role:'Employee', ManagerID:'ADMIN01', PIN:'2222', Active:true },
     ];
     let r = 7; const rnd = () => (r = (r*16807) % 2147483647) / 2147483647;
     const desc = { 'Travel / Conveyance':['Auto to client site','Cab to airport','Metro card recharge'], 'Food & Meals':['Lunch during site visit','Team dinner'],
@@ -810,7 +848,7 @@ const Demo = (() => {
         const amt = Math.round(base[cat]*(0.5+rnd()));
         const status = d > 6 ? (rnd()<0.88?'Approved':'Rejected') : (d > 2 && rnd()<0.5 ? 'Approved' : 'Pending');
         const rev = users.find(m=>m.EmpID===u.ManagerID);
-        expenses.push({ ExpenseID:'EXP-DEMO-'+String(n++).padStart(4,'0'), EmpID:u.EmpID, EmpName:u.Name, Department:u.Department, Date:date, Category:cat,
+        expenses.push({ ExpenseID:'EXP-DEMO-'+String(n++).padStart(4,'0'), EmpID:u.EmpID, EmpName:u.Name, Location:u.Location, Date:date, Category:cat,
           Description: desc[cat][Math.floor(rnd()*desc[cat].length)], Amount:amt, PaymentMode: settings.paymentModes[Math.floor(rnd()*4)], ReceiptURL:'',
           Status:status, SubmittedAt: date+' 18:30:00', UpdatedAt: date+' 18:30:00',
           ReviewedBy: status==='Pending' ? '' : `${rev.Name} (${rev.EmpID})`, ReviewedAt: status==='Pending' ? '' : addDays(date,1)+' 10:05:00',
@@ -822,7 +860,7 @@ const Demo = (() => {
   let db = (()=>{ try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch(e){ return seed(); } })();
   const save = () => localStorage.setItem(KEY, JSON.stringify(db));
   const up = v => String(v||'').trim().toUpperCase();
-  const pub = u => ({ EmpID:u.EmpID, Name:u.Name, Email:u.Email, Department:u.Department, Role:u.Role, ManagerID:u.ManagerID||'' });
+  const pub = u => ({ EmpID:u.EmpID, Name:u.Name, Email:u.Email, Location:u.Location, Role:u.Role, ManagerID:u.ManagerID||'' });
   const now = () => { const d = new Date(); return ymd(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()); };
   const fail = m => ({ ok:false, error:m });
   const scope = me => { const s = {}; db.users.forEach(u => { if (u.EmpID!==me.EmpID && (me.Role==='Admin' || up(u.ManagerID)===me.EmpID)) s[u.EmpID]=1; }); return s; };
@@ -855,7 +893,7 @@ const Demo = (() => {
           if (x.Amount > settings.receiptRequiredAbove && !url) return fail('A receipt is required for expenses above ₹'+settings.receiptRequiredAbove+'.');
           const fields = { Date:x.Date, Category:x.Category, Description:x.Description, Amount:x.Amount, PaymentMode:x.PaymentMode, ReceiptURL:url, Status:'Pending', UpdatedAt:now(), ReviewedBy:'', ReviewedAt:'' };
           if (e) { fields.Remarks = e.Status==='Rejected' && e.Remarks ? 'Resubmitted. Earlier: '+e.Remarks : ''; Object.assign(e, fields); }
-          else db.expenses.push(Object.assign({ ExpenseID:'EXP-'+Date.now().toString(36).toUpperCase(), EmpID:me.EmpID, EmpName:me.Name, Department:me.Department, SubmittedAt:now(), Remarks:'' }, fields));
+          else db.expenses.push(Object.assign({ ExpenseID:'EXP-'+Date.now().toString(36).toUpperCase(), EmpID:me.EmpID, EmpName:me.Name, Location:me.Location, SubmittedAt:now(), Remarks:'' }, fields));
           save(); return { ok:true };
         }
         case 'deleteExpense': {
@@ -891,8 +929,9 @@ const Demo = (() => {
           if (!/^[A-Z0-9_\-]{2,20}$/.test(id)) return fail('Employee ID: 2–20 letters/numbers.');
           if (u.isNew && ex) return fail('Employee ID '+id+' already exists.');
           if (u.PIN && !/^\d{4,8}$/.test(u.PIN)) return fail('PIN must be 4–8 digits.');
+          if (!settings.locations.includes(u.Location)) return fail('Location must be one of: ' + settings.locations.join(', '));
           if (ex && ex.EmpID===me.EmpID && (!u.Active || u.Role!=='Admin')) return fail('You cannot deactivate or demote your own account.');
-          const rec = { EmpID:id, Name:u.Name, Email:u.Email, Department:u.Department, Role:u.Role, ManagerID:up(u.ManagerID), Active:u.Active };
+          const rec = { EmpID:id, Name:u.Name, Email:u.Email, Location:u.Location, Role:u.Role, ManagerID:up(u.ManagerID), Active:u.Active };
           if (ex) Object.assign(ex, rec, u.PIN ? { PIN:u.PIN } : {}); else db.users.push(Object.assign(rec, { PIN:u.PIN }));
           save(); return { ok:true };
         }
